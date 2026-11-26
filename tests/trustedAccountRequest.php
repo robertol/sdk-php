@@ -81,5 +81,57 @@ class TestTrustedAccountRequest
         if ($attachJson["type"] !== "article-of-incorporation") {
             throw new Exception("Attachment serialization failed");
         }
+
+        $pfWithoutOptional = new TrustedIndividualAccountRequest([
+            "taxId" => "012.345.678-90",
+            "name" => "Jamie Lannister",
+            "income" => 0,
+            "risk" => 1,
+            "address" => [
+                "street" => "Faria Lima Avenue",
+                "number" => "1844",
+                "neighborhood" => "Itaim Bibi",
+                "city" => "Sao Paulo",
+                "state" => "SP",
+                "zipCode" => "01500-000",
+            ],
+        ]);
+
+        $sparseJson = API::apiJson($pfWithoutOptional);
+        if (array_key_exists("birthDate", $sparseJson) || array_key_exists("biometricHash", $sparseJson)) {
+            throw new Exception("Null optional fields must be omitted from PF JSON");
+        }
+    }
+
+    public function testIndividualAttachmentWireContent()
+    {
+        $pureBase64 = base64_encode("binary-payload");
+        $attachment = new \StarkInfra\IndividualAccountAttachment([
+            "accountRequestId" => "5717189529174016",
+            "type" => "identity-front",
+            "content" => $pureBase64,
+        ]);
+
+        $clone = clone $attachment;
+        $reflection = new \ReflectionClass(\StarkInfra\IndividualAccountAttachment::class);
+        $method = $reflection->getMethod("encodeAttachmentContentForWire");
+        $method->setAccessible(true);
+        $method->invoke(null, $clone);
+
+        if ($clone->content !== $pureBase64) {
+            throw new Exception("Pure base64 must not be re-encoded");
+        }
+
+        $dataUri = "data:image/jpeg;base64,/9j/4AAQ";
+        $dataClone = new \StarkInfra\IndividualAccountAttachment([
+            "accountRequestId" => "5717189529174016",
+            "type" => "identity-front",
+            "content" => $dataUri,
+            "contentType" => "image/jpeg",
+        ]);
+        $method->invoke(null, $dataClone);
+        if ($dataClone->content !== $dataUri) {
+            throw new Exception("data: URI must be preserved");
+        }
     }
 }

@@ -81,14 +81,28 @@ class IndividualAccountAttachment extends Resource
     public static function create($attachments, $user = null)
     {
         foreach ($attachments as $attachment) {
-            if ($attachment->contentType != null){
-                $attachment->content = "data:" . $attachment->contentType . ";base64," . base64_encode($attachment->content);
-                $attachment->contentType = null;
-            } elseif (!str_starts_with((string)$attachment->content, "data:")) {
-                $attachment->content = "data:application/octet-stream;base64," . base64_encode($attachment->content);
-            }
+            self::encodeAttachmentContentForWire($attachment);
         }
         return Rest::post($user, IndividualAccountAttachment::resource(), $attachments);
+    }
+
+  /**
+        * Trusted Account v2 accepts data-URI or pure base64 on the wire; never double-encode.
+        */
+    private static function encodeAttachmentContentForWire(self $attachment): void
+    {
+        $content = (string) $attachment->content;
+
+        if (str_starts_with($content, "data:")) {
+            $attachment->contentType = null;
+
+            return;
+        }
+
+        if ($attachment->contentType != null) {
+            $attachment->content = "data:" . $attachment->contentType . ";base64," . base64_encode($content);
+            $attachment->contentType = null;
+        }
     }
 
     /**
@@ -122,6 +136,7 @@ class IndividualAccountAttachment extends Resource
         - status [string, default null]: filter for status of retrieved objects. Options: "created", "success", "failed", "deleted"
         - tags [array of strings, default null]: tags to filter retrieved objects. ex: ["tony", "stark"]
         - ids [array of strings, default null]: array of ids to filter retrieved objects. ex: ["5656565656565656", "4545454545454545"]
+        - accountRequestIds [array of strings, default null]: parent account request ids. ex: ["5717189529174016"]
         - user [Organization/Project object, default null]: Organization or Project object. Not necessary if StarkInfra\Settings::setUser() was used before function call
 
     ## Return:

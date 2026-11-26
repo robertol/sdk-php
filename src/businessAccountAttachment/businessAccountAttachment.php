@@ -57,12 +57,28 @@ class BusinessAccountAttachment extends Resource
     public static function create($attachments, $user = null)
     {
         foreach ($attachments as $attachment) {
-            if ($attachment->contentType != null) {
-                $attachment->content = "data:" . $attachment->contentType . ";base64," . base64_encode($attachment->content);
-                $attachment->contentType = null;
-            }
+            self::encodeAttachmentContentForWire($attachment);
         }
         return Rest::post($user, BusinessAccountAttachment::resource(), $attachments);
+    }
+
+    /**
+     * Trusted Account v2 accepts data-URI or pure base64 on the wire; never double-encode.
+     */
+    private static function encodeAttachmentContentForWire(self $attachment): void
+    {
+        $content = (string) $attachment->content;
+
+        if (str_starts_with($content, "data:")) {
+            $attachment->contentType = null;
+
+            return;
+        }
+
+        if ($attachment->contentType != null) {
+            $attachment->content = "data:" . $attachment->contentType . ";base64," . base64_encode($content);
+            $attachment->contentType = null;
+        }
     }
 
     /**
